@@ -30,6 +30,7 @@ export async function startServer(options = {}) {
   if (options.dataDir) config.dataDir = options.dataDir;
   if (options.dbFile) config.dbFile = options.dbFile;
   if (options.port !== undefined) config.port = options.port;
+  if (options.gifsBaseUrl) config.gifsBaseUrl = options.gifsBaseUrl.replace(/\/$/, '');
   config.uploadDir = path.join(config.dataDir, 'uploads');
   ensureDirs();
 

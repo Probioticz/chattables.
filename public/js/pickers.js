@@ -25,19 +25,20 @@ function positionPopover(el, anchor, placement) {
   const width = el.offsetWidth || 326;
   const height = el.offsetHeight || 340;
   const margin = 10;
-  let left = Math.min(Math.max(margin, rect.left), window.innerWidth - width - margin);
-  let top;
-  const spaceAbove = rect.top;
-  const spaceBelow = window.innerHeight - rect.bottom;
-  if (placement === 'top' || (placement !== 'bottom' && spaceAbove > height + 12)) {
-    top = rect.top - height - 8;
-  } else if (spaceBelow > height + 12) {
-    top = rect.bottom + 8;
-  } else {
-    top = Math.max(margin, Math.min(window.innerHeight - height - margin, rect.top - height - 8));
-  }
+  const left = Math.min(Math.max(margin, rect.left), window.innerWidth - width - margin);
+  const spaceAbove = rect.top - margin - 8;
+  const spaceBelow = window.innerHeight - rect.bottom - margin - 8;
+  const above = placement === 'top' || (placement !== 'bottom' && spaceAbove > height + 12);
   el.style.left = `${left}px`;
-  el.style.top = `${Math.max(margin, top)}px`;
+  if (above) {
+    el.style.top = '';
+    el.style.bottom = `${Math.max(margin, window.innerHeight - rect.top + 8)}px`;
+    el.style.maxHeight = `${Math.max(180, Math.min(560, spaceAbove))}px`;
+  } else {
+    el.style.bottom = '';
+    el.style.top = `${rect.bottom + 8}px`;
+    el.style.maxHeight = `${Math.max(180, Math.min(560, spaceBelow))}px`;
+  }
 }
 
 export function openPopover(anchor, content, { placement = 'top' } = {}) {
@@ -51,6 +52,7 @@ export function openPopover(anchor, content, { placement = 'top' } = {}) {
   const close = () => {
     if (closed) return;
     closed = true;
+    observer.disconnect();
     el.remove();
     document.removeEventListener('mousedown', onDoc, true);
     document.removeEventListener('keydown', onKey);
@@ -63,6 +65,8 @@ export function openPopover(anchor, content, { placement = 'top' } = {}) {
   };
   const onKey = (event) => { if (event.key === 'Escape') close(); };
   const reposition = () => positionPopover(el, anchor, placement);
+  const observer = new ResizeObserver(reposition);
+  observer.observe(el);
   setTimeout(() => {
     document.addEventListener('mousedown', onDoc, true);
     document.addEventListener('keydown', onKey);
@@ -79,7 +83,7 @@ export function openEmojiPicker(anchor, onPick, { allowUpload = true } = {}) {
   const tabEmoji = h('button', { class: 'popover__tab active' }, 'Emoji');
   const tabCustom = h('button', { class: 'popover__tab' }, 'Custom');
   tabs.append(tabEmoji, tabCustom);
-  const wrap = h('div', {}, tabs, h('div', { class: 'popover__search' }, search), body);
+  const wrap = h('div', { class: 'popover__stack' }, tabs, h('div', { class: 'popover__search' }, search), body);
 
   let tab = 'emoji';
   const render = () => {
@@ -188,7 +192,7 @@ export function openStickerPicker(anchor, onPick) {
     tabs.append(tab);
   }
   render();
-  const wrap = h('div', {}, tabs, body);
+  const wrap = h('div', { class: 'popover__stack' }, tabs, body);
   const popover = openPopover(anchor, wrap);
   return popover;
 }
@@ -231,22 +235,17 @@ export function openGifPicker(anchor, onPick) {
     grid.replaceChildren();
     try {
       const data = await api.get(`/api/gifs?q=${encodeURIComponent(query)}`);
-      if (!data.enabled) {
-        status.replaceChildren(
-          h('div', {}, 'GIF search is not configured on this server.'),
-          h('div', { style: { marginTop: '6px' } }, 'Upload your own GIF or paste a direct link below.'),
-        );
-        return;
-      }
-      status.textContent = data.items.length ? '' : 'No GIFs found.';
+      if (data.error) { status.textContent = data.error; return; }
+      status.textContent = data.items.length ? '' : (query ? 'No GIFs found.' : 'No GIFs to show right now.');
       for (const gif of data.items) {
+        const label = gif.title || 'GIF';
         grid.append(h('button', {
-          class: 'gif-btn', type: 'button', title: gif.title || 'GIF',
+          class: 'gif-btn', type: 'button', title: gif.uploader ? `${label} · ${gif.uploader}` : label,
           onclick: () => {
             onPick({ url: gif.url, width: gif.width, height: gif.height, title: gif.title || '' });
             popover.close();
           },
-        }, h('img', { src: gif.preview || gif.url, alt: gif.title || 'GIF', loading: 'lazy' })));
+        }, h('img', { src: gif.url, alt: label, loading: 'lazy' })));
       }
     } catch {
       status.textContent = 'GIF search is unavailable right now.';
@@ -255,9 +254,12 @@ export function openGifPicker(anchor, onPick) {
   search.addEventListener('input', debounce(() => load(search.value.trim()), 300));
   load('');
 
-  body.append(grid, status, h('div', { class: 'divider', style: { margin: '4px 10px' } }),
-    h('div', { class: 'popover__section' }, uploadBtn, h('div', { class: 'row' }, urlInput, useLink)));
-  const wrap = h('div', {}, searchWrap, body);
+  body.append(grid, status);
+  const foot = h('div', { class: 'popover__section', style: { borderTop: '1px solid var(--line)' } },
+    h('div', { class: 'row' }, urlInput, useLink), uploadBtn);
+  urlInput.style.flex = '1';
+  urlInput.style.minWidth = '0';
+  const wrap = h('div', { class: 'popover__stack' }, searchWrap, body, foot);
   const popover = openPopover(anchor, wrap);
   setTimeout(() => search.focus(), 30);
   return popover;

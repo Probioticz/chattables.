@@ -14,7 +14,7 @@ export function getConversation(db, id) {
 
 export function getMembership(db, conversationId, userId) {
   return db.prepare(`
-    SELECT m.*, u.username, u.display_name, u.avatar, u.rotur_username, u.rotur_verified, u.last_seen
+    SELECT m.*, u.username, u.display_name, u.avatar, u.last_seen
     FROM members m JOIN users u ON u.id = m.user_id
     WHERE m.conversation_id = ? AND m.user_id = ?
   `).get(conversationId, userId) || null;
@@ -46,7 +46,6 @@ function memberView(db, member, hub) {
     joinedAt: member.joined_at,
     lastRead: member.last_read,
     muted: Boolean(member.muted),
-    rotur: member.rotur_username ? { username: member.rotur_username, verified: Boolean(member.rotur_verified) } : null,
     online: hub ? hub.isOnline(member.user_id) : false,
     lastSeen: member.last_seen || null,
   };
@@ -54,7 +53,7 @@ function memberView(db, member, hub) {
 
 export function serializeConversation(db, conversation, viewerId, hub) {
   const members = db.prepare(`
-    SELECT m.*, u.username, u.display_name, u.avatar, u.rotur_username, u.rotur_verified, u.last_seen
+    SELECT m.*, u.username, u.display_name, u.avatar, u.last_seen
     FROM members m JOIN users u ON u.id = m.user_id
     WHERE m.conversation_id = ?
     ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, m.joined_at

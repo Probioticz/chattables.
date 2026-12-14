@@ -49,13 +49,12 @@ export function securityHeaders(res) {
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   res.setHeader('Content-Security-Policy', [
     "default-src 'self'",
-    "script-src 'self' https://esm.sh",
+    "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: https:",
     "font-src 'self' data:",
-    "connect-src 'self' ws: wss: https://api.rotur.dev https://esm.sh",
-    "frame-src https://rotur.dev https://www.rotur.dev",
+    "connect-src 'self' ws: wss:",
     "base-uri 'none'",
     "form-action 'self'",
     "frame-ancestors 'none'",

@@ -199,7 +199,6 @@ img { max-width: 100%; display: block; }
   padding: 2px 7px; border-radius: 999px;
   background: var(--accent-soft); color: var(--accent);
 }
-.badge--rotur { background: rgba(255, 145, 77, 0.15); color: #d9782f; }
 .dot-online {
   width: 9px; height: 9px; border-radius: 50%;
   background: var(--success);
@@ -573,6 +572,7 @@ img { max-width: 100%; display: block; }
   border-radius: 16px;
   box-shadow: var(--shadow-lg);
   display: flex; flex-direction: column;
+  max-height: min(560px, calc(100vh - 24px));
   overflow: hidden;
   animation: popIn 0.13s var(--ease);
 }
@@ -586,7 +586,8 @@ img { max-width: 100%; display: block; }
 .popover__tab.active { background: var(--accent-soft); color: var(--accent); }
 .popover__search { margin: 8px 10px; }
 .popover__search .input { padding: 8px 11px; border-radius: 9px; font-size: 13px; }
-.popover__body { overflow-y: auto; min-height: 0; }
+.popover__stack { display: flex; flex-direction: column; min-height: 0; }
+.popover__body { flex: 1 1 auto; overflow-y: auto; min-height: 0; }
 .popover__foot { border-top: 1px solid var(--line); padding: 8px 10px; display: flex; gap: 6px; align-items: center; }
 .emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 1px; padding: 6px 8px 10px; }
 .emoji-btn {

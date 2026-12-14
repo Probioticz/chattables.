@@ -1,6 +1,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import WebSocket from 'ws';
@@ -15,6 +16,8 @@ const BUNDLE = {
 
 let app;
 let base;
+let gifServer;
+let gifBase;
 let dir;
 let aliceUser;
 let bobUser;
@@ -110,13 +113,32 @@ function openSocket(cookie) {
 }
 
 before(async () => {
+  gifServer = http.createServer((req, res) => {
+    const query = new URL(req.url, 'http://localhost').searchParams.get('q') || '';
+    const gifs = [
+      {
+        id: 'abc123', title: query ? `${query} dance` : 'party hard', url: '/api/gif/abc123',
+        width: 320, height: 200, format: 'webp', likes: 12, uploaderName: 'mist',
+      },
+      {
+        id: 'movie1', title: 'a video', url: '/api/gif/movie1',
+        width: 100, height: 100, format: 'mp4', likes: 3, uploaderName: 'someone',
+      },
+    ];
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ ok: true, gifs, total: gifs.length }));
+  });
+  await new Promise((resolve) => gifServer.listen(0, '127.0.0.1', resolve));
+  gifBase = `http://127.0.0.1:${gifServer.address().port}`;
+
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chattables-test-'));
-  app = await startServer({ dataDir: dir, dbFile: path.join(dir, 'test.db'), port: 0 });
+  app = await startServer({ dataDir: dir, dbFile: path.join(dir, 'test.db'), port: 0, gifsBaseUrl: gifBase });
   base = `http://127.0.0.1:${app.port}`;
 });
 
 after(async () => {
   await app.close();
+  await new Promise((resolve) => gifServer.close(resolve));
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -126,6 +148,8 @@ test('config and health endpoints', async () => {
   assert.equal(config.status, 200);
   assert.equal(config.data.maxGroupMembers, 1024);
   assert.equal(config.data.registrationOpen, true);
+  assert.equal(config.data.gifProvider, 'originchats');
+  assert.equal(config.data.roturOauth, undefined);
 
   const health = await c.get('/api/health');
   assert.equal(health.status, 200);
@@ -190,20 +214,6 @@ test('key bundle read and update', async () => {
 
   // restore for other tests
   await c.put('/api/me/keys', { password: 'chattables123', keyBundle: BUNDLE });
-});
-
-test('email linking uses a verification code', async () => {
-  const c = await login('alice');
-  const sent = await c.post('/api/me/email', { email: 'alice@example.com' });
-  assert.equal(sent.status, 200);
-  assert.match(sent.data.devCode, /^\d{6}$/);
-
-  const wrong = await c.post('/api/me/email/verify', { code: '000000' }, { allowError: true });
-  assert.equal(wrong.status, 400);
-
-  const verified = await c.post('/api/me/email/verify', { code: sent.data.devCode });
-  assert.equal(verified.data.user.email, 'alice@example.com');
-  assert.equal(verified.data.user.emailVerified, true);
 });
 
 test('direct messages, edits, reactions, pins and reads', async () => {
@@ -431,7 +441,7 @@ test('websocket delivery, typing and read receipts', async () => {
   }
 });
 
-test('uploads, custom emojis and gif fallback', async () => {
+test('uploads, custom emojis and originchats gifs', async () => {
   const alice = await login('alice');
   const bob = await login('bob');
 
@@ -458,8 +468,15 @@ test('uploads, custom emojis and gif fallback', async () => {
 
   const gifs = await alice.get('/api/gifs?q=cat');
   assert.equal(gifs.status, 200);
-  assert.equal(gifs.data.enabled, false);
-  assert.deepEqual(gifs.data.items, []);
+  assert.equal(gifs.data.enabled, true);
+  assert.equal(gifs.data.items.length, 1);
+  assert.equal(gifs.data.items[0].url, `${gifBase}/api/gif/abc123`);
+  assert.equal(gifs.data.items[0].title, 'cat dance');
+  assert.equal(gifs.data.items[0].width, 320);
+  assert.equal(gifs.data.items[0].uploader, 'mist');
+
+  const anonymous = await client().get('/api/gifs?q=cat', { allowError: true });
+  assert.equal(anonymous.status, 401);
 
   const badUpload = await alice.post('/api/upload', { dataUrl: 'data:text/html;base64,PHNjcmlwdD4=' }, { allowError: true });
   assert.equal(badUpload.status, 400);

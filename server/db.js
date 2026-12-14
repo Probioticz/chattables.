@@ -15,13 +15,6 @@ CREATE TABLE IF NOT EXISTS users (
   display_name TEXT,
   avatar TEXT,
   bio TEXT NOT NULL DEFAULT '',
-  email TEXT,
-  email_lower TEXT,
-  email_verified INTEGER NOT NULL DEFAULT 0,
-  rotur_id TEXT,
-  rotur_username TEXT,
-  rotur_verified INTEGER NOT NULL DEFAULT 0,
-  rotur_linked_at INTEGER,
   key_public TEXT,
   key_wrapped TEXT,
   key_salt TEXT,
@@ -30,9 +23,6 @@ CREATE TABLE IF NOT EXISTS users (
   created_at INTEGER NOT NULL,
   last_seen INTEGER
 );
-CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users(email_lower) WHERE email_lower IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS users_rotur_unique ON users(rotur_id) WHERE rotur_id IS NOT NULL;
-
 CREATE TABLE IF NOT EXISTS sessions (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -129,22 +119,6 @@ CREATE TABLE IF NOT EXISTS invites (
   expires_at INTEGER,
   max_uses INTEGER,
   uses INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE TABLE IF NOT EXISTS email_verifications (
-  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  email TEXT NOT NULL,
-  code_hash TEXT NOT NULL,
-  expires_at INTEGER NOT NULL,
-  created_at INTEGER NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS rotur_challenges (
-  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  username TEXT NOT NULL,
-  code TEXT NOT NULL,
-  expires_at INTEGER NOT NULL,
-  created_at INTEGER NOT NULL
 );
 `;
 

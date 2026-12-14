@@ -7,8 +7,6 @@ import { avatar, confirmDialog, copyText, h, icon, openModal, toast } from './ut
 const TABS = [
   { id: 'profile', label: 'Profile', icon: 'smile' },
   { id: 'account', label: 'Account', icon: 'users' },
-  { id: 'email', label: 'Email', icon: 'mail' },
-  { id: 'rotur', label: 'Rotur', icon: 'link' },
   { id: 'security', label: 'Security', icon: 'shield' },
   { id: 'appearance', label: 'Appearance', icon: 'sun' },
   { id: 'emojis', label: 'Emojis', icon: 'sparkles' },
@@ -74,17 +72,14 @@ function profilePane(pane) {
       h('div', { class: 'profile-edit' }, avatarSlot,
         h('div', { class: 'profile-edit__meta' },
           h('div', { class: 'row', style: { marginBottom: '8px' } },
-            h('span', { class: 'small muted' }, `@${state.user.username}`),
-            state.user.rotur ? h('span', { class: 'badge badge--rotur' }, 'Rotur') : null),
+            h('span', { class: 'small muted' }, `@${state.user.username}`)),
           h('div', { class: 'hint' }, 'PNG, JPEG, GIF or WebP, up to 8 MB.')),
         fileInput),
       field('Display name', name),
       field('Bio', bio, `${bio.value.length}/500`),
       h('div', { class: 'row', style: { justifyContent: 'flex-end' } }, save)),
     card('Links',
-      h('div', { class: 'kv' }, h('span', { class: 'kv__k' }, 'Username'), h('span', { class: 'kv__v' }, `@${state.user.username}`)),
-      state.user.email ? h('div', { class: 'kv' }, h('span', { class: 'kv__k' }, 'Email'), h('span', { class: 'kv__v' }, state.user.email)) : null,
-      state.user.rotur ? h('div', { class: 'kv' }, h('span', { class: 'kv__k' }, 'Rotur'), h('span', { class: 'kv__v' }, `@${state.user.rotur.username}`)) : null));
+      h('div', { class: 'kv' }, h('span', { class: 'kv__k' }, 'Username'), h('span', { class: 'kv__v' }, `@${state.user.username}`))));
 }
 
 function sessionRow(session, onRevoke) {
@@ -164,187 +159,9 @@ function accountPane(pane) {
       h('div', { class: 'row' }, h('code', { class: 'input', style: { padding: '9px 12px' } }, `@${state.user.username}`),
         h('button', { class: 'icon-btn', title: 'Copy', onclick: () => copyText(state.user.username) }, icon('copy', 16))),
       h('div', { class: 'hint' }, 'Usernames are permanent. Your display name can change any time.')),
-    card('Email', h('div', { class: 'row' },
-      h('span', { class: 'small' }, state.user.email || 'No email linked'),
-      state.user.emailVerified ? h('span', { class: 'badge' }, 'Verified') : null,
-      h('div', { class: 'grow' }),
-      h('button', { class: 'btn btn--sm btn--ghost', onclick: () => pane.dispatchEvent(new CustomEvent('switch', { bubbles: true, detail: 'email' })) }, state.user.email ? 'Manage' : 'Link email'))),
-    card('Rotur', h('div', { class: 'row' },
-      h('span', { class: 'small' }, state.user.rotur ? `@${state.user.rotur.username}` : 'No Rotur account linked'),
-      h('div', { class: 'grow' }),
-      h('button', { class: 'btn btn--sm btn--ghost', onclick: () => pane.dispatchEvent(new CustomEvent('switch', { bubbles: true, detail: 'rotur' })) }, state.user.rotur ? 'Manage' : 'Link Rotur'))),
     card('Active sessions', sessions),
     card('Sign out', h('div', { class: 'row' }, logout, h('div', { class: 'grow' }), deleteBtn),
       h('div', { class: 'hint' }, 'Deleting your account is permanent.')));
-}
-
-function emailPane(pane) {
-  pane.append(h('h3', {}, 'Email'), h('p', {}, 'Email is optional. It gives you a recovery contact and a verified badge on your profile.'));
-  if (state.user.email) {
-    const unlink = h('button', { class: 'btn btn--sm btn--danger' }, 'Unlink email');
-    unlink.addEventListener('click', async () => {
-      const ok = await confirmDialog({ title: 'Unlink email?', message: 'You can link a new address later.', confirmText: 'Unlink', danger: true });
-      if (!ok) return;
-      try {
-        const data = await api.del('/api/me/email');
-        state.user = { ...state.user, ...data.user };
-        emit('self', state.user);
-        pane.replaceChildren();
-        emailPane(pane);
-        toast('Email unlinked', 'success');
-      } catch (error) { toast(error.message, 'error'); }
-    });
-    pane.append(card('Linked email',
-      h('div', { class: 'row' }, h('span', {}, state.user.email),
-        state.user.emailVerified ? h('span', { class: 'badge' }, icon('check', 11), 'Verified') : h('span', { class: 'badge' }, 'Unverified')),
-      h('div', { class: 'hint' }, 'Used only for account notices. It is never shown to other people.'),
-      h('div', { class: 'row', style: { justifyContent: 'flex-end' } }, unlink)));
-    return;
-  }
-
-  const email = h('input', { class: 'input', type: 'email', placeholder: 'you@example.com' });
-  const code = h('input', { class: 'input', inputmode: 'numeric', maxlength: 6, placeholder: '6-digit code', style: { letterSpacing: '0.2em' } });
-  const error = h('div', { class: 'error-text' });
-  const status = h('div', { class: 'hint' });
-  const sendBtn = h('button', { class: 'btn btn--primary' }, 'Send code');
-  const verifyBtn = h('button', { class: 'btn btn--primary' }, 'Verify and link');
-  const verifyCard = card('Enter the code', code, error, verifyBtn);
-  verifyCard.style.display = 'none';
-
-  sendBtn.addEventListener('click', async () => {
-    error.textContent = '';
-    sendBtn.disabled = true;
-    try {
-      const data = await api.post('/api/me/email', { email: email.value.trim() });
-      verifyCard.style.display = '';
-      email.disabled = true;
-      sendBtn.disabled = true;
-      status.textContent = data.sent ? `Code sent to ${data.email}.` : 'Email delivery is not configured on this server.';
-      if (data.devCode) {
-        status.replaceChildren('Development mode: ', h('b', {}, data.devCode), ' is your code.');
-      }
-      code.focus();
-    } catch (err) {
-      error.textContent = err.message;
-      sendBtn.disabled = false;
-    }
-  });
-  verifyBtn.addEventListener('click', async () => {
-    error.textContent = '';
-    verifyBtn.disabled = true;
-    try {
-      const data = await api.post('/api/me/email/verify', { code: code.value.trim() });
-      state.user = { ...state.user, ...data.user };
-      emit('self', state.user);
-      toast('Email linked', 'success');
-      pane.replaceChildren();
-      emailPane(pane);
-    } catch (err) {
-      error.textContent = err.message;
-      verifyBtn.disabled = false;
-    }
-  });
-
-  pane.append(card('Link an email', field('Email address', email), status, sendBtn), verifyCard,
-    h('div', { class: 'hint' }, 'We never share your address. Verification codes expire after 15 minutes.'));
-}
-
-function roturPane(pane) {
-  pane.append(h('h3', {}, 'Rotur'), h('p', {}, 'Rotur is a single account for Rotur apps. Link yours to show a verified badge.'));
-  if (state.user.rotur) {
-    const unlink = h('button', { class: 'btn btn--sm btn--danger' }, 'Unlink Rotur');
-    unlink.addEventListener('click', async () => {
-      const ok = await confirmDialog({ title: 'Unlink Rotur?', message: 'Your Rotur badge will be removed from your profile.', confirmText: 'Unlink', danger: true });
-      if (!ok) return;
-      try {
-        const data = await api.del('/api/me/rotur');
-        state.user = { ...state.user, ...data.user };
-        emit('self', state.user);
-        pane.replaceChildren();
-        roturPane(pane);
-        toast('Rotur unlinked', 'success');
-      } catch (error) { toast(error.message, 'error'); }
-    });
-    pane.append(card('Linked Rotur account',
-      h('div', { class: 'row' }, h('span', {}, `@${state.user.rotur.username}`),
-        h('span', { class: 'badge badge--rotur' }, icon('check', 11), 'Verified')),
-      h('div', { class: 'hint' }, state.user.rotur.linkedAt ? `Linked ${new Date(state.user.rotur.linkedAt).toLocaleDateString()}` : ''),
-      h('div', { class: 'row', style: { justifyContent: 'flex-end' } }, unlink)));
-    return;
-  }
-
-  if (state.config?.roturOauth && state.config?.roturAppId) {
-    const oauthBtn = h('button', { class: 'btn btn--primary btn--block' }, icon('external', 15), 'Sign in with Rotur');
-    oauthBtn.addEventListener('click', async () => {
-      oauthBtn.disabled = true;
-      oauthBtn.replaceChildren(h('span', { class: 'spinner' }), 'Opening Rotur…');
-      try {
-        const mod = await import('https://esm.sh/rotur-sdk');
-        const Rotur = mod.Rotur || mod.default?.Rotur || mod.default;
-        const rotur = new Rotur({ app: state.config.roturAppId });
-        if (rotur.signIn) await rotur.signIn();
-        const generated = await rotur.validators.generate(state.config.roturAppId);
-        const validator = generated?.validator || generated;
-        if (!validator) throw new Error('Rotur did not return a validator.');
-        const data = await api.post('/api/me/rotur/oauth', { validator });
-        state.user = { ...state.user, ...data.user };
-        emit('self', state.user);
-        toast('Rotur linked', 'success');
-        pane.replaceChildren();
-        roturPane(pane);
-      } catch (error) {
-        toast(`Rotur sign-in failed: ${error.message}`, 'error');
-        oauthBtn.disabled = false;
-        oauthBtn.replaceChildren(icon('external', 15), 'Sign in with Rotur');
-      }
-    });
-    pane.append(card('One-click linking', oauthBtn,
-      h('div', { class: 'hint' }, 'Opens Rotur in a small window. You choose what to share; we only keep your Rotur id and username.')));
-  }
-
-  const username = h('input', { class: 'input', placeholder: 'Your Rotur username' });
-  const error = h('div', { class: 'error-text' });
-  const codeBox = h('div', {});
-  const getCode = h('button', { class: 'btn btn--primary' }, 'Get a verification code');
-  getCode.addEventListener('click', async () => {
-    error.textContent = '';
-    getCode.disabled = true;
-    try {
-      const data = await api.post('/api/me/rotur/challenge', { username: username.value.trim() });
-      const code = data.code;
-      const copyBtn = h('button', { class: 'icon-btn icon-btn--sm', title: 'Copy code', onclick: () => copyText(code) }, icon('copy', 15));
-      const verify = h('button', { class: 'btn btn--primary' }, 'I added it — verify');
-      verify.addEventListener('click', async () => {
-        verify.disabled = true;
-        error.textContent = '';
-        try {
-          const result = await api.post('/api/me/rotur/verify', {});
-          state.user = { ...state.user, ...result.user };
-          emit('self', state.user);
-          toast('Rotur linked', 'success');
-          pane.replaceChildren();
-          roturPane(pane);
-        } catch (err) {
-          error.textContent = err.message;
-          verify.disabled = false;
-        }
-      });
-      codeBox.replaceChildren(
-        h('div', { class: 'divider' }),
-        h('div', { class: 'kv' }, h('span', { class: 'kv__k' }, 'Step 1'), h('span', { class: 'kv__v' }, `Open rotur.dev and put this code in your bio:`)),
-        h('div', { class: 'row' }, h('code', { class: 'input', style: { fontFamily: 'var(--mono)' } }, code), copyBtn),
-        h('div', { class: 'kv' }, h('span', { class: 'kv__k' }, 'Step 2'), h('span', { class: 'kv__v' }, 'Save your Rotur profile, then verify here.')),
-        h('a', { href: 'https://rotur.dev/account', target: '_blank', rel: 'noopener', class: 'small' }, 'Open Rotur account settings ↗'),
-        verify, error);
-      codeBox.querySelector('code').style.userSelect = 'all';
-    } catch (err) {
-      error.textContent = err.message;
-    } finally {
-      getCode.disabled = false;
-    }
-  });
-  pane.append(card('Link by profile code', field('Rotur username', username), getCode,
-    h('div', { class: 'hint' }, 'Works without a Rotur app id. Your Rotur profile must be public.'), codeBox, error));
 }
 
 function securityPane(pane) {
@@ -482,13 +299,11 @@ function aboutPane(pane) {
     card('This server',
       h('div', { class: 'kv' }, h('span', { class: 'kv__k' }, 'Version'), h('span', { class: 'kv__v' }, state.config?.version || '1.0.0')),
       h('div', { class: 'kv' }, h('span', { class: 'kv__k' }, 'Group limit'), h('span', { class: 'kv__v' }, `${state.config?.maxGroupMembers || 1024} people`)),
-      h('div', { class: 'kv' }, h('span', { class: 'kv__k' }, 'GIF search'), h('span', { class: 'kv__v' }, state.config?.gifSearch ? 'Enabled' : 'Upload or paste links')),
-      h('div', { class: 'kv' }, h('span', { class: 'kv__k' }, 'Rotur OAuth'), h('span', { class: 'kv__v' }, state.config?.roturOauth ? 'Configured' : 'Profile-code linking'))),
+      h('div', { class: 'kv' }, h('span', { class: 'kv__k' }, 'GIFs'), h('span', { class: 'kv__v' }, 'OriginChats'))),
     card('Features',
       h('div', { class: 'chip-row' },
-        ['End-to-end encryption', 'Group chats up to 1,024', 'Stickers', 'GIFs', 'Custom emojis', 'Reactions', 'Replies', 'Pinning', 'Edits', 'Read receipts', 'Typing indicators', 'Invite links', 'Email linking', 'Rotur linking', 'Key rotation'].map((feature) => h('span', { class: 'chip' }, feature)))),
+        ['End-to-end encryption', 'Group chats up to 1,024', 'Stickers', 'GIFs', 'Custom emojis', 'Reactions', 'Replies', 'Pinning', 'Edits', 'Read receipts', 'Typing indicators', 'Invite links', 'Key rotation'].map((feature) => h('span', { class: 'chip' }, feature)))),
     card('Links',
-      h('a', { href: 'https://rotur.dev', target: '_blank', rel: 'noopener' }, 'Rotur — one account for every app ↗'),
       h('a', { href: 'https://github.com', target: '_blank', rel: 'noopener' }, 'Source and issues ↗')),
     h('div', { class: 'hint' }, 'No trackers, no ads, no analytics. Your keys live in this browser.'));
 }
@@ -500,8 +315,6 @@ export function openSettings(initial = 'profile') {
   const renderers = {
     profile: profilePane,
     account: accountPane,
-    email: emailPane,
-    rotur: roturPane,
     security: securityPane,
     appearance: appearancePane,
     emojis: emojisPane,

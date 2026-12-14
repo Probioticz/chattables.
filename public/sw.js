@@ -1,4 +1,4 @@
-const CACHE = 'chattables-v1';
+const CACHE = 'chattables-v2';
 const SHELL = [
   '/',
   '/index.html',

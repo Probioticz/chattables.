@@ -6,8 +6,7 @@ const scheme = config.tlsCert ? 'https' : 'http';
 console.log(`chattables listening on ${scheme}://${config.host}:${app.port}`);
 if (config.port2) console.log(`  also listening on port ${config.port2}`);
 console.log(`  data: ${config.dataDir}`);
-if (!config.roturAppId) console.log('  rotur: bio verification only (set ROTUR_APP_ID to enable OAuth linking)');
-if (!config.giphyKey) console.log('  gifs: upload/paste only (set GIPHY_API_KEY to enable search)');
+console.log(`  gifs: ${config.gifsBaseUrl}`);
 
 let closing = false;
 async function shutdown(signal) {

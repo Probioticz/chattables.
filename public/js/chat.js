@@ -1003,7 +1003,7 @@ function openNewChatModal() {
         avatar(user, 34),
         h('div', { class: 'list-row__main' },
           h('div', { class: 'list-row__title' }, user.displayName || user.username),
-          h('div', { class: 'list-row__sub' }, `@${user.username}${user.rotur ? ' · Rotur linked' : ''}`)),
+          h('div', { class: 'list-row__sub' }, `@${user.username}`)),
         icon(selected.has(user.username) ? 'check' : 'plus', 16)));
     }
   };

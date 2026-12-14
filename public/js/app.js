@@ -35,7 +35,7 @@ function brandPanel() {
       h('h2', {}, 'Chat that keeps its promises.'),
       h('p', {}, 'A simple-looking messenger with end-to-end encryption, groups of up to 1,024, stickers, GIFs, custom emojis and everything else you expect.'),
       h('div', { class: 'auth__features' },
-        ['End-to-end encrypted', 'Group chats', 'Stickers & GIFs', 'Custom emojis', 'Rotur & email linking', 'Invite links'].map((label) => h('span', {}, label)))),
+        ['End-to-end encrypted', 'Group chats', 'Stickers & GIFs', 'Custom emojis', 'Pinned messages', 'Invite links'].map((label) => h('span', {}, label)))),
     h('div', { class: 'auth__features' },
       h('span', {}, icon('lock', 12), 'Keys stay on your device')));
 }

@@ -63,13 +63,6 @@ export function validatePassword(value) {
   return value;
 }
 
-export function validateEmail(value) {
-  if (typeof value !== 'string') throw bad('Email is required', 'email');
-  const email = value.trim().toLowerCase();
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw bad('That email address looks wrong.', 'email');
-  return email;
-}
-
 export function validateDisplayName(value, fallback = '') {
   const name = cleanText(value, 40, { allowNewlines: false });
   return name || fallback;
@@ -121,8 +114,5 @@ export function publicUser(row) {
     bio: row.bio || '',
     createdAt: row.created_at,
     lastSeen: row.last_seen || null,
-    rotur: row.rotur_username
-      ? { username: row.rotur_username, verified: Boolean(row.rotur_verified) }
-      : null,
   };
 }

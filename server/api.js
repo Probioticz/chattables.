@@ -2,7 +2,7 @@ import { config } from './config.js';
 import { Router, clientIp, sendJson } from './http.js';
 import {
   HttpError, avatarUrl, bad, bytesOfBase64, cleanText, clampInt, forbidden, isHttpsUrl, isUploadPath,
-  notFound, now, publicUser, sha256, token, uid, validateDisplayName, validateEmail,
+  notFound, now, publicUser, sha256, token, uid, validateDisplayName,
   validateEmojiName, validatePassword, validateUsername,
 } from './util.js';
 import {
@@ -15,8 +15,6 @@ import {
 } from './auth.js';
 import { rateLimit } from './ratelimit.js';
 import { saveDataUrl } from './uploads.js';
-import { sendVerificationEmail } from './email.js';
-import { fetchProfile, verifyValidator } from './rotur.js';
 
 const MAX_BIO = 500;
 const MAX_GROUP_NAME = 60;
@@ -52,13 +50,8 @@ export function createApi({ db, hub }) {
   function meView(row) {
     return {
       ...publicUser(row),
-      email: row.email || null,
-      emailVerified: Boolean(row.email_verified),
       theme: row.theme || 'system',
       hasKey: Boolean(row.key_public && row.key_wrapped),
-      rotur: row.rotur_username
-        ? { username: row.rotur_username, verified: Boolean(row.rotur_verified), linkedAt: row.rotur_linked_at }
-        : null,
     };
   }
 
@@ -272,119 +265,6 @@ export function createApi({ db, hub }) {
     db.prepare('UPDATE users SET key_public = ?, key_wrapped = ?, key_salt = ?, key_iter = ? WHERE id = ?')
       .run(bundle.publicKey, bundle.wrappedPrivate, bundle.salt, bundle.iterations, user.id);
     sendJson(ctx.res, 200, { ok: true, keyBundle: keyBundleOut(getUser(db, user.id)) });
-  });
-
-  // ---------- email linking ----------
-
-  router.post('/api/me/email', async (ctx) => {
-    const user = auth(ctx);
-    limit(`email:${user.id}`, 5, 600_000);
-    const email = validateEmail(ctx.body.email);
-    const taken = db.prepare('SELECT id FROM users WHERE email_lower = ? AND id != ?').get(email, user.id);
-    if (taken) throw new HttpError(409, 'That email is already linked to another account.', 'email_taken');
-    const code = String(Math.floor(100000 + Math.random() * 900000));
-    db.prepare(`
-      INSERT INTO email_verifications (user_id, email, code_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, code_hash = excluded.code_hash,
-        expires_at = excluded.expires_at, created_at = excluded.created_at
-    `).run(user.id, email, sha256(`${user.id}:${code}`), now() + 900_000, now());
-    const result = await sendVerificationEmail(email, code);
-    sendJson(ctx.res, 200, {
-      sent: result.delivered,
-      email,
-      ...(result.devCode ? { devCode: result.devCode } : {}),
-      ...(result.error ? { error: result.error } : {}),
-    });
-  });
-
-  router.post('/api/me/email/verify', async (ctx) => {
-    const user = auth(ctx);
-    limit(`emailverify:${user.id}`, 10, 600_000);
-    const code = String(ctx.body.code || '').trim();
-    const row = db.prepare('SELECT * FROM email_verifications WHERE user_id = ?').get(user.id);
-    if (!row || row.expires_at < now()) throw bad('That code expired. Request a new one.', 'email_code');
-    if (sha256(`${user.id}:${code}`) !== row.code_hash) throw bad('That code is not right.', 'email_code');
-    const taken = db.prepare('SELECT id FROM users WHERE email_lower = ? AND id != ?').get(row.email, user.id);
-    if (taken) throw new HttpError(409, 'That email is already linked to another account.', 'email_taken');
-    db.prepare('UPDATE users SET email = ?, email_lower = ?, email_verified = 1 WHERE id = ?').run(row.email, row.email, user.id);
-    db.prepare('DELETE FROM email_verifications WHERE user_id = ?').run(user.id);
-    sendJson(ctx.res, 200, { user: meView(getUser(db, user.id)) });
-  });
-
-  router.delete('/api/me/email', async (ctx) => {
-    const user = auth(ctx);
-    db.prepare('UPDATE users SET email = NULL, email_lower = NULL, email_verified = 0 WHERE id = ?').run(user.id);
-    sendJson(ctx.res, 200, { user: meView(getUser(db, user.id)) });
-  });
-
-  // ---------- Rotur linking ----------
-
-  router.get('/api/rotur/status', async (ctx) => {
-    sendJson(ctx.res, 200, { oauth: Boolean(config.roturAppId), appId: config.roturAppId || null });
-  });
-
-  router.post('/api/me/rotur/challenge', async (ctx) => {
-    const user = auth(ctx);
-    limit(`rotur:${user.id}`, 8, 600_000);
-    const username = String(ctx.body.username || '').trim();
-    if (!/^[a-zA-Z0-9_.-]{1,32}$/.test(username)) throw bad('That Rotur username looks wrong.', 'rotur');
-    const profile = await fetchProfile(username);
-    if (!profile) throw notFound('No public Rotur account with that name was found.');
-    const code = `chattables-verify-${token(4).replace(/[^a-z0-9]/gi, '').slice(0, 6).toUpperCase()}`;
-    db.prepare(`
-      INSERT INTO rotur_challenges (user_id, username, code, expires_at, created_at) VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT(user_id) DO UPDATE SET username = excluded.username, code = excluded.code,
-        expires_at = excluded.expires_at, created_at = excluded.created_at
-    `).run(user.id, profile.username, code, now() + 900_000, now());
-    sendJson(ctx.res, 200, {
-      code,
-      username: profile.username,
-      displayName: profile.display_name || profile.username,
-      avatar: profile.pfp || null,
-    });
-  });
-
-  router.post('/api/me/rotur/verify', async (ctx) => {
-    const user = auth(ctx);
-    limit(`roturverify:${user.id}`, 10, 600_000);
-    const row = db.prepare('SELECT * FROM rotur_challenges WHERE user_id = ?').get(user.id);
-    if (!row || row.expires_at < now()) throw bad('That Rotur challenge expired. Start again.', 'rotur');
-    const profile = await fetchProfile(row.username);
-    if (!profile) throw notFound('That Rotur account could not be read.');
-    const bio = String(profile.bio || '');
-    if (!bio.toLowerCase().includes(row.code.toLowerCase())) {
-      throw bad('The verification code is not in your Rotur bio yet.', 'rotur_bio');
-    }
-    const roturId = String(profile.id || profile.username.toLowerCase());
-    const taken = db.prepare('SELECT id FROM users WHERE rotur_id = ? AND id != ?').get(roturId, user.id);
-    if (taken) throw new HttpError(409, 'That Rotur account is already linked to another user.', 'rotur_taken');
-    db.prepare('UPDATE users SET rotur_id = ?, rotur_username = ?, rotur_verified = 1, rotur_linked_at = ? WHERE id = ?')
-      .run(roturId, profile.username, now(), user.id);
-    db.prepare('DELETE FROM rotur_challenges WHERE user_id = ?').run(user.id);
-    sendJson(ctx.res, 200, { user: meView(getUser(db, user.id)) });
-  });
-
-  router.post('/api/me/rotur/oauth', async (ctx) => {
-    const user = auth(ctx);
-    limit(`roturverify:${user.id}`, 10, 600_000);
-    if (!config.roturAppId) throw bad('Rotur OAuth is not configured on this server.', 'rotur_config');
-    const validator = String(ctx.body.validator || '');
-    if (!validator || validator.length > 4096) throw bad('The Rotur validator is missing.', 'rotur');
-    const result = await verifyValidator(validator, config.roturAppId);
-    if (!result.valid) throw bad(result.error || 'Rotur could not verify that sign-in.', 'rotur');
-    const roturId = String(result.id || result.username || '').toLowerCase();
-    if (!roturId) throw bad('Rotur did not return an account id.', 'rotur');
-    const taken = db.prepare('SELECT id FROM users WHERE rotur_id = ? AND id != ?').get(roturId, user.id);
-    if (taken) throw new HttpError(409, 'That Rotur account is already linked to another user.', 'rotur_taken');
-    db.prepare('UPDATE users SET rotur_id = ?, rotur_username = ?, rotur_verified = 1, rotur_linked_at = ? WHERE id = ?')
-      .run(roturId, result.username || roturId, now(), user.id);
-    sendJson(ctx.res, 200, { user: meView(getUser(db, user.id)) });
-  });
-
-  router.delete('/api/me/rotur', async (ctx) => {
-    const user = auth(ctx);
-    db.prepare('UPDATE users SET rotur_id = NULL, rotur_username = NULL, rotur_verified = 0, rotur_linked_at = NULL WHERE id = ?').run(user.id);
-    sendJson(ctx.res, 200, { user: meView(getUser(db, user.id)) });
   });
 
   // ---------- users ----------
@@ -920,32 +800,26 @@ export function createApi({ db, hub }) {
 
   router.get('/api/gifs', async (ctx) => {
     auth(ctx);
-    if (!config.giphyKey) {
-      return sendJson(ctx.res, 200, { enabled: false, items: [] });
-    }
     const q = String(ctx.query.get('q') || '').trim().slice(0, 60);
-    const url = new URL(q ? 'https://api.giphy.com/v1/gifs/search' : 'https://api.giphy.com/v1/gifs/trending');
-    url.searchParams.set('api_key', config.giphyKey);
+    const url = new URL(`${config.gifsBaseUrl}/api/gifs`);
     url.searchParams.set('limit', '24');
-    url.searchParams.set('rating', 'pg-13');
     if (q) url.searchParams.set('q', q);
+    else url.searchParams.set('sort', 'likes');
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-      if (!res.ok) throw new Error('giphy');
+      const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { accept: 'application/json' } });
+      if (!res.ok) throw new Error(`gif service ${res.status}`);
       const data = await res.json();
-      const items = (data.data || []).map((gif) => {
-        const images = gif.images || {};
-        const full = images.fixed_height || images.original || {};
-        const preview = images.fixed_height_small || images.fixed_height_downsampled || full;
-        return {
+      const items = (data.gifs || [])
+        .filter((gif) => gif && gif.url && /^(gif|webp|png|jpe?g)$/i.test(String(gif.format || 'gif')))
+        .map((gif) => ({
           id: gif.id,
           title: gif.title || '',
-          url: full.url || '',
-          preview: preview.url || full.url || '',
-          width: Number(full.width) || 0,
-          height: Number(full.height) || 0,
-        };
-      }).filter((item) => item.url);
+          url: new URL(gif.url, config.gifsBaseUrl).toString(),
+          width: Number(gif.width) || 0,
+          height: Number(gif.height) || 0,
+          likes: Number(gif.likes) || 0,
+          uploader: gif.uploaderName || '',
+        }));
       sendJson(ctx.res, 200, { enabled: true, items });
     } catch {
       sendJson(ctx.res, 200, { enabled: true, items: [], error: 'GIF search is unavailable right now.' });
@@ -955,9 +829,7 @@ export function createApi({ db, hub }) {
   router.get('/api/config', async (ctx) => {
     sendJson(ctx.res, 200, {
       registrationOpen: config.registrationOpen,
-      roturOauth: Boolean(config.roturAppId),
-      roturAppId: config.roturAppId || null,
-      gifSearch: Boolean(config.giphyKey),
+      gifProvider: 'originchats',
       maxGroupMembers: config.maxGroupMembers,
       maxUploadBytes: config.maxUploadBytes,
       version: '1.0.0',

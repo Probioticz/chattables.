@@ -58,8 +58,7 @@ export function openGroupInfo(conversationId) {
         h('h3', {}, convTitle(conversation)),
         h('p', {}, conversation.kind === 'group'
           ? `${conversation.members.length} of 1,024 members`
-          : `@${peer?.username || ''}${onlineOf(peer?.id) ? ' · online' : ''}`),
-        peer?.rotur ? h('span', { class: 'badge badge--rotur' }, `Rotur @${peer.rotur.username}`) : null));
+          : `@${peer?.username || ''}${onlineOf(peer?.id) ? ' · online' : ''}`)));
 
     body.append(head);
 
@@ -136,7 +135,7 @@ export function openGroupInfo(conversationId) {
             h('div', { class: 'member-row__name' }, member.displayName || member.username,
               member.id === state.user.id ? h('span', { class: 'small muted' }, '(you)') : null,
               roleTag(member.role)),
-            h('div', { class: 'member-row__sub' }, `@${member.username}${member.rotur ? ' · Rotur' : ''}`)),
+            h('div', { class: 'member-row__sub' }, `@${member.username}`)),
           actions));
       }
       body.append(h('div', { class: 'section-title' }, 'Members'), memberList);
@@ -149,7 +148,6 @@ export function openGroupInfo(conversationId) {
     } else if (peer) {
       if (peer.bio) body.append(h('div', { class: 'settings-card' }, h('div', { class: 'hint' }, peer.bio)));
       body.append(h('div', { class: 'kv' }, h('span', { class: 'kv__k' }, 'Username'), h('span', { class: 'kv__v' }, `@${peer.username}`)));
-      if (peer.rotur) body.append(h('div', { class: 'kv' }, h('span', { class: 'kv__k' }, 'Rotur'), h('span', { class: 'kv__v' }, `@${peer.rotur.username}`)));
       body.append(h('div', { class: 'divider' }));
     }
     body.append(encryptionSection(conversation, admin));

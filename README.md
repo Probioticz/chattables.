@@ -52,14 +52,12 @@ All configuration is environment variables; every one of them is optional.
 | `PORT` | `12000` | HTTP/WebSocket port |
 | `HOST` | `0.0.0.0` | Bind address |
 | `DATA_DIR` | `./data` | SQLite file and uploads |
-| `BASE_URL` | derived from requests | Public URL used in invite links and emails |
+| `BASE_URL` | derived from requests | Public URL used in invite links |
 | `ALLOW_REGISTRATION` | `1` | Set to `0` to close signups after creating your accounts |
 | `SESSION_TTL_DAYS` | `30` | How long a signed-in session lasts |
 | `COOKIE_SECURE` | off | Set to `1` when serving over HTTPS behind a proxy |
 | `TLS_CERT` / `TLS_KEY` | — | Paths to a certificate and key; the server then speaks HTTPS/WSS itself |
-| `ROTUR_APP_ID` | — | Enables one-click Rotur OAuth account linking |
-| `GIPHY_API_KEY` | — | Enables GIF search (without it, users can upload or paste GIF links) |
-| `RESEND_API_KEY` / `MAIL_FROM` | — | Sends email verification codes through Resend |
+| `GIFS_BASE_URL` | `https://gifs.originchats.com` | GIF service the picker searches |
 
 Example:
 
@@ -101,16 +99,14 @@ server {
 Run the app with `COOKIE_SECURE=1 BASE_URL=https://chat.example.com` so session
 cookies and invite links use the public address.
 
-## Optional integrations
+## GIFs
 
-- **GIF search** — create a Giphy API key and start with `GIPHY_API_KEY=...`.
-  Without a key the picker falls back to uploading a GIF or pasting a link.
-- **Email codes** — sign up at Resend, verify a sending domain, then set
-  `RESEND_API_KEY` and `MAIL_FROM`. Without it, verification codes are printed
-  in the server log and shown in the app for local testing.
-- **Rotur linking** — register an app at <https://rotur.dev> and set
-  `ROTUR_APP_ID` to enable the OAuth button. Without it, users can still link a
-  Rotur account by putting the generated code in their Rotur profile bio.
+The picker searches the public [OriginChats](https://originchats.com) GIF
+library. No API key is needed: the server proxies requests to
+`https://gifs.originchats.com` and only passes image formats through. Point
+`GIFS_BASE_URL` at another OriginChats-compatible service if you host your own.
+
+Users can also upload a GIF or paste a direct image link from the same panel.
 
 ## Tests
 
@@ -126,7 +122,7 @@ directory, so it never touches your real database.
 - Direct messages and groups up to 1,024 members, with roles, kicks and invite links
 - Per-device key pairs, per-conversation group keys, key rotation and safety numbers
 - Replies, edits, deletes, reactions, pins, message search and read receipts
-- Sticker packs, custom emoji libraries, GIF uploads and drag-and-drop attachments
+- Sticker packs, custom emoji libraries, OriginChats GIF search and drag-and-drop attachments
 - Typing indicators, presence, unread badges, mute, notification sounds and titles
-- Session management, password change, email verification and Rotur linking
+- Session management and password change
 - Installable PWA with an offline shell and a mobile drawer layout
