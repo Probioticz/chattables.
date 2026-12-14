@@ -1,0 +1,142 @@
+{
+  "packs": [
+    {
+      "id": "blobs",
+      "name": "Blobs",
+      "stickers": [
+        {
+          "id": "hello",
+          "label": "hello",
+          "file": "/assets/stickers/blobs-hello.svg"
+        },
+        {
+          "id": "love",
+          "label": "love",
+          "file": "/assets/stickers/blobs-love.svg"
+        },
+        {
+          "id": "laugh",
+          "label": "laughing",
+          "file": "/assets/stickers/blobs-laugh.svg"
+        },
+        {
+          "id": "cool",
+          "label": "cool",
+          "file": "/assets/stickers/blobs-cool.svg"
+        },
+        {
+          "id": "cry",
+          "label": "crying",
+          "file": "/assets/stickers/blobs-cry.svg"
+        },
+        {
+          "id": "sleepy",
+          "label": "sleepy",
+          "file": "/assets/stickers/blobs-sleepy.svg"
+        },
+        {
+          "id": "wow",
+          "label": "wow",
+          "file": "/assets/stickers/blobs-wow.svg"
+        },
+        {
+          "id": "party",
+          "label": "party",
+          "file": "/assets/stickers/blobs-party.svg"
+        }
+      ]
+    },
+    {
+      "id": "reactions",
+      "name": "Reactions",
+      "stickers": [
+        {
+          "id": "yes",
+          "label": "yes!",
+          "file": "/assets/stickers/reactions-yes.svg"
+        },
+        {
+          "id": "no",
+          "label": "nope",
+          "file": "/assets/stickers/reactions-no.svg"
+        },
+        {
+          "id": "thanks",
+          "label": "thanks",
+          "file": "/assets/stickers/reactions-thanks.svg"
+        },
+        {
+          "id": "please",
+          "label": "please",
+          "file": "/assets/stickers/reactions-please.svg"
+        },
+        {
+          "id": "oops",
+          "label": "oops",
+          "file": "/assets/stickers/reactions-oops.svg"
+        },
+        {
+          "id": "hype",
+          "label": "hype",
+          "file": "/assets/stickers/reactions-hype.svg"
+        },
+        {
+          "id": "bruh",
+          "label": "bruh",
+          "file": "/assets/stickers/reactions-bruh.svg"
+        },
+        {
+          "id": "king",
+          "label": "king",
+          "file": "/assets/stickers/reactions-king.svg"
+        }
+      ]
+    },
+    {
+      "id": "cozy",
+      "name": "Cozy",
+      "stickers": [
+        {
+          "id": "coffee",
+          "label": "coffee",
+          "file": "/assets/stickers/cozy-coffee.svg"
+        },
+        {
+          "id": "music",
+          "label": "music",
+          "file": "/assets/stickers/cozy-music.svg"
+        },
+        {
+          "id": "rain",
+          "label": "rainy day",
+          "file": "/assets/stickers/cozy-rain.svg"
+        },
+        {
+          "id": "sun",
+          "label": "sunny",
+          "file": "/assets/stickers/cozy-sun.svg"
+        },
+        {
+          "id": "star",
+          "label": "starry",
+          "file": "/assets/stickers/cozy-star.svg"
+        },
+        {
+          "id": "shy",
+          "label": "shy",
+          "file": "/assets/stickers/cozy-shy.svg"
+        },
+        {
+          "id": "sad",
+          "label": "sad",
+          "file": "/assets/stickers/cozy-sad.svg"
+        },
+        {
+          "id": "zen",
+          "label": "zen",
+          "file": "/assets/stickers/cozy-zen.svg"
+        }
+      ]
+    }
+  ]
+}
