@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>chattables. test client</title>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --bg: #f4f4f1;
+      --panel: #ffffff;
+      --line: #e2e2dc;
+      --ink: #1d1d1b;
+      --muted: #74746d;
+      --accent: #4b4bd6;
+      --accent-soft: #ececfb;
+      --ok: #2f8f4e;
+      --warn: #b46a12;
+      --danger: #c0392b;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      display: flex; flex-direction: column;
+    }
+    h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 0 0 10px; }
+    .top {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line);
+    }
+    .brand { font-weight: 700; letter-spacing: -0.01em; }
+    .brand span { font-weight: 500; color: var(--muted); margin-left: 6px; font-size: 12.5px; }
+    .top__status { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+    .top__actions { display: flex; align-items: center; gap: 10px; }
+    .pill {
+      font-size: 11.5px; font-weight: 650; padding: 3px 9px; border-radius: 999px;
+      background: #ececec; color: var(--muted);
+    }
+    .pill--online { background: #e4f5e9; color: var(--ok); }
+    .pill--connecting { background: #fdf1df; color: var(--warn); }
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .grid {
+      flex: 1; min-height: 0; display: grid; gap: 12px; padding: 12px;
+      grid-template-columns: 290px minmax(0, 1fr) 380px;
+    }
+    .col { min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px;
+      min-height: 0;
+    }
+    .card--grow { flex: 1; display: flex; flex-direction: column; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    input[type="text"], input[type="password"], input:not([type]) {
+      width: 100%; margin-top: 4px; padding: 8px 10px; font: inherit;
+      border: 1px solid var(--line); border-radius: 9px; background: #fbfbf9; color: var(--ink);
+    }
+    input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .stack { display: grid; gap: 8px; margin-top: 10px; }
+    .btn {
+      font: inherit; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 9px;
+      border: 1px solid var(--line); background: #fbfbf9; color: var(--ink); cursor: pointer;
+    }
+    .btn:hover { background: #f0f0ec; }
+    .btn:disabled { opacity: 0.5; cursor: default; }
+    .btn--primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn--primary:hover { background: #3f3fc4; }
+    .btn--ghost { border-color: transparent; background: transparent; color: var(--muted); }
+    .btn--ghost:hover { background: #f0f0ec; color: var(--ink); }
+    .chk { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); margin: 0; }
+    .chk input { margin: 0; }
+    .hint { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+    .convs { display: grid; gap: 4px; max-height: 260px; overflow-y: auto; margin-bottom: 4px; }
+    .conv {
+      display: grid; gap: 2px; text-align: left; padding: 8px 10px; border-radius: 10px;
+      border: 1px solid transparent; background: transparent; cursor: pointer; font: inherit; color: inherit;
+    }
+    .conv:hover { background: #f5f5f1; }
+    .conv--active { background: var(--accent-soft); border-color: #d9d9f7; }
+    .conv__name { font-weight: 600; font-size: 13px; }
+    .conv__meta { font-size: 11.5px; color: var(--muted); }
+    .chat { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+    .chat__head { display: flex; align-items: flex-start; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+    .chat__head h2 { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--ink); margin: 0 0 2px; }
+    .chat__head .row { margin-left: auto; }
+    .messages { flex: 1; overflow-y: auto; padding: 12px 2px; display: grid; gap: 10px; align-content: start; }
+    .msg { display: grid; gap: 3px; max-width: 78%; }
+    .msg--mine { justify-self: end; }
+    .msg__body {
+      padding: 8px 11px; border-radius: 12px; background: #f2f2ee; white-space: pre-wrap; word-break: break-word;
+    }
+    .msg--mine .msg__body { background: var(--accent); color: #fff; }
+    .msg__body img { display: block; max-width: 240px; border-radius: 8px; }
+    .msg__meta { font-size: 11px; color: var(--muted); }
+    .msg--mine .msg__meta { text-align: right; }
+    .msg__raw { font-family: var(--mono); font-size: 10.5px; color: #8a5a00; background: #fff7e6; border: 1px dashed #e6c98a; border-radius: 8px; padding: 6px 8px; word-break: break-all; }
+    .msg--system { justify-self: center; max-width: 100%; font-size: 12px; color: var(--muted); }
+    .msg--error .msg__body { background: #fdecea; color: var(--danger); }
+    .typing { font-size: 12px; color: var(--muted); padding: 0 2px 8px; }
+    .composer { display: flex; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+    .composer input { margin: 0; }
+    .gif-panel { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+    .gif-results { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; max-height: 180px; overflow-y: auto; }
+    .gif-results button { padding: 0; border: 0; background: #eee; border-radius: 8px; overflow: hidden; cursor: pointer; aspect-ratio: 4 / 3; }
+    .gif-results img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .log-card { display: flex; flex-direction: column; min-height: 0; }
+    .log__head { display: flex; align-items: center; gap: 8px; }
+    .log__head .row { margin-left: auto; }
+    .log { flex: 1; overflow-y: auto; font-family: var(--mono); font-size: 11.5px; display: grid; gap: 2px; align-content: start; }
+    .log__row { display: flex; gap: 6px; align-items: baseline; padding: 3px 4px; border-radius: 6px; }
+    .log__row:nth-child(odd) { background: #fafaf7; }
+    .log__row--err { background: #fdecea; }
+    .log__time { color: #a0a099; flex: none; }
+    .log__scope { font-weight: 700; font-size: 10px; padding: 1px 4px; border-radius: 4px; flex: none; }
+    .log__scope--ws { background: #e6ecfb; color: #2b4b9b; }
+    .log__scope--api { background: #eef7e8; color: #3d6b22; }
+    .log__scope--crypto { background: #f7ecfb; color: #7a2b9b; }
+    .log__scope--ui { background: #f2f2ee; color: #5a5a52; }
+    .log__title { flex: 1; word-break: break-word; }
+    details summary { cursor: pointer; color: var(--muted); font-size: 10.5px; }
+    details pre { margin: 4px 0 0; white-space: pre-wrap; word-break: break-word; font-size: 10.5px; color: #444; }
+    .toast {
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      background: #1d1d1b; color: #fff; padding: 9px 14px; border-radius: 10px; font-size: 13px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); max-width: min(520px, calc(100vw - 32px));
+    }
+    @media (max-width: 1180px) {
+      .grid { grid-template-columns: 270px minmax(0, 1fr); }
+      .col--right { grid-column: 1 / -1; }
+      .log-card { max-height: 320px; }
+    }
+    @media (max-width: 760px) {
+      .grid { grid-template-columns: 1fr; }
+      .messages { min-height: 320px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">chattables.<span>test client</span></div>
+    <div class="top__status">
+      <span id="ws-pill" class="pill">offline</span>
+      <span id="who" class="muted">not signed in</span>
+    </div>
+    <div class="top__actions">
+      <label class="chk"><input type="checkbox" id="show-raw"> show ciphertext</label>
+      <button id="signout" class="btn btn--ghost" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <aside class="col col--left">
+      <section class="card" id="auth-card">
+        <h2>Account</h2>
+        <form id="auth-form" autocomplete="on">
+          <label>Username
+            <input id="username" autocomplete="username" spellcheck="false" placeholder="alice">
+          </label>
+          <label>Password
+            <input id="password" type="password" autocomplete="current-password" placeholder="at least 8 characters">
+          </label>
+          <label>Display name (new accounts only)
+            <input id="display-name" placeholder="optional" spellcheck="false">
+          </label>
+          <div class="row" style="margin-top: 4px">
+            <button id="login" class="btn btn--primary" type="submit">Sign in</button>
+            <button id="register" class="btn" type="button">Create account</button>
+          </div>
+        </form>
+        <p class="hint">Same cookies, crypto and WebSocket protocol as the app. Your password unwraps your key bundle, exactly like the real client.</p>
+      </section>
+
+      <section class="card" id="conv-card" hidden>
+        <h2>Conversations</h2>
+        <div id="convs" class="convs"></div>
+        <form id="new-conv" class="stack">
+          <label>Start a DM
+            <input id="peer" placeholder="username" spellcheck="false">
+          </label>
+          <button class="btn" id="new-dm" type="button">Open DM</button>
+          <label>Group name
+            <input id="group-name" placeholder="weekend plans">
+          </label>
+          <label>Members (comma separated)
+            <input id="group-members" placeholder="alice, bob" spellcheck="false">
+          </label>
+          <button class="btn" id="new-group" type="button">Create group</button>
+        </form>
+      </section>
+    </aside>
+
+    <section class="col col--center">
+      <div class="card card--grow chat">
+        <div class="chat__head">
+          <div>
+            <h2 id="conv-title">No conversation</h2>
+            <p class="hint" id="conv-meta">Pick a conversation on the left.</p>
+          </div>
+          <div class="row">
+            <button class="btn btn--ghost" id="rotate-key" hidden>Rotate key</button>
+          </div>
+        </div>
+        <div id="messages" class="messages"></div>
+        <div id="typing" class="typing" hidden></div>
+        <form id="composer" class="composer">
+          <input id="text" placeholder="Write a message…" autocomplete="off">
+          <button class="btn btn--primary" id="send" type="submit">Send</button>
+          <button class="btn" id="gif-toggle" type="button">GIF</button>
+        </form>
+        <div id="gif-panel" class="gif-panel" hidden>
+          <input id="gif-search" placeholder="Search OriginChats GIFs…" autocomplete="off">
+          <div id="gif-results" class="gif-results"></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="col col--right">
+      <section class="card log-card">
+        <div class="log__head">
+          <h2 style="margin: 0">Event log</h2>
+          <div class="row">
+            <button class="btn btn--ghost" id="log-pause" type="button">Pause</button>
+            <button class="btn btn--ghost" id="log-clear" type="button">Clear</button>
+          </div>
+        </div>
+        <div id="log" class="log" style="margin-top: 10px"></div>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module" src="/js/harness.js"></script>
+</body>
+</html>

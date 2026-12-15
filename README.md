@@ -108,6 +108,16 @@ library. No API key is needed: the server proxies requests to
 
 Users can also upload a GIF or paste a direct image link from the same panel.
 
+## Test client
+
+Open `http://localhost:12000/test.html` for a bare-bones page that drives the
+same API, WebSocket and crypto code as the real app: sign in or create an
+account, start DMs and groups, send text and GIFs, rotate group keys, and flip
+**show ciphertext** to see the encrypted envelopes next to the decrypted text.
+An event log on the right lists every request, socket frame and crypto step.
+
+It is a debugging aid, not part of the product, and it needs the server running.
+
 ## Tests
 
 ```bash
